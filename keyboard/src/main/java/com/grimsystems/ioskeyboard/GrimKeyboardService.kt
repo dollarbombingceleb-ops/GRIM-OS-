@@ -123,21 +123,21 @@ class GrimKeyboardService : InputMethodService() {
         "I" to listOf("am","will","can"), "i" to listOf("am","will","can"), "what" to listOf("is","do","about"),
         "are" to listOf("you","we","they"), "good" to listOf("morning","night","idea"),
         "have" to listOf("a","to","been"), "going" to listOf("to","on","back"), "want" to listOf("to","you","it"),
-        "the" to listOf("best","same","first"), "see" to listOf("you","it","that"), "can" to listOf("you","I","we")
+        "the" to listOf("best","same","first"), "can" to listOf("you","I","we")
     )
 
     private fun textBeforeCursor(): String =
         currentInputConnection?.getTextBeforeCursor(80, 0)?.toString().orEmpty()
 
     private fun activeToken(before: String = textBeforeCursor()): String =
-        before.takeLastWhile { it.isLetter() || it == '\\'' || it == '’' }
+        before.takeLastWhile { it.isLetter() || it == 39.toChar() || it == '’' }
 
     private fun suggestionChoices(): List<String> {
         val before = textBeforeCursor()
         val token = activeToken(before)
         if (token.isNotEmpty()) {
             val fixed = corrections[token.lowercase()]
-            if (fixed != null) return (listOf(fixed[0], fixed[1]) + wordBank.filter { it.startsWith(token, true) && !it.equals(token, true) }).distinct().take(3)
+            if (fixed != null) return listOf(token, fixed[0], fixed[1])
             val matches = wordBank.filter { it.startsWith(token, true) && !it.equals(token, true) }
             if (matches.isNotEmpty()) return (listOf(token) + matches).distinct().take(3)
             return listOf(token, "", "")
@@ -172,12 +172,13 @@ class GrimKeyboardService : InputMethodService() {
         val opts = suggestionChoices()
         opts.forEachIndexed { i, value ->
             line.addView(TextView(this).apply {
-                text = value
+                text = if (value.isBlank()) "" else if (i == 0 && activeToken().isNotBlank()) "“$value”" else value
                 gravity = Gravity.CENTER
                 textSize = 15f
                 setTextColor(ink)
+                if (i == 1) setTypeface(Typeface.DEFAULT, Typeface.BOLD)
                 isClickable = value.isNotBlank()
-                background = if (value.isNotBlank()) shape(if (dark) Color.rgb(37,37,40) else Color.rgb(222,224,229), 5) else null
+                background = if (i == 1 && value.isNotBlank()) shape(if (dark) Color.rgb(55,55,59) else Color.rgb(238,239,242), 7) else null
                 layoutParams = LinearLayout.LayoutParams(0, -1, 1f).apply {
                     setMargins(dp(2), dp(2), dp(2), dp(2))
                 }
