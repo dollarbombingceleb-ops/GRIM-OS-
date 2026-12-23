@@ -19,7 +19,17 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Build keyboard APK
-        run: gradle :keyboard:assembleDebug
+        run: |
+          for attempt in 1 2 3 4; do
+            echo "Gradle build attempt $attempt"
+            if gradle :keyboard:assembleDebug --no-daemon; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 4 ]; then
+              sleep $((attempt * 20))
+            fi
+          done
+          exit 1
       - name: Verify APK and launcher icon resources
         run: |
           test -s keyboard/build/outputs/apk/debug/keyboard-debug.apk
