@@ -1,0 +1,33 @@
+name: Build GRIM iOS Keyboard APK
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'keyboard/**'
+      - 'settings.gradle.kts'
+      - '.github/workflows/build-grim-ios-keyboard.yml'
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build keyboard APK
+        run: gradle :keyboard:assembleDebug
+      - name: Verify APK and launcher icon resources
+        run: |
+          test -s keyboard/build/outputs/apk/debug/keyboard-debug.apk
+          test -s keyboard/src/main/res/drawable/ic_launcher_foreground.xml
+          echo "APK and custom GRIM launcher icon are present."
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GRIM-iOS-Keyboard-debug
+          path: keyboard/build/outputs/apk/debug/keyboard-debug.apk
+          if-no-files-found: error
+          retention-days: 14
