@@ -115,20 +115,78 @@ class GrimKeyboardService : InputMethodService() {
         footer()
     }
 
+    private val wordBank = listOf(
+        "about","after","again","also","always","and","are","because","been","before","being","can","come","could","day","did","do","does","doing","down","even","every","feel","for","from","get","getting","give","going","good","great","had","has","have","he","her","here","how","I","if","in","into","is","it","just","know","like","make","me","more","most","my","need","new","no","not","now","of","on","one","only","or","our","out","people","please","really","right","see","she","so","some","something","still","take","tell","thank","that","the","their","them","then","there","these","they","thing","think","this","time","to","today","too","up","us","very","want","was","way","we","well","what","when","where","which","who","why","will","with","would","yes","you","your"
+    )
+    private val nextWords = mapOf(
+        "how" to listOf("are","do","is"), "thank" to listOf("you","you!","you."), "see" to listOf("you","the","what"),
+        "I" to listOf("am","will","can"), "i" to listOf("am","will","can"), "what" to listOf("is","do","about"),
+        "are" to listOf("you","we","they"), "good" to listOf("morning","night","idea"),
+        "have" to listOf("a","to","been"), "going" to listOf("to","on","back"), "want" to listOf("to","you","it"),
+        "the" to listOf("best","same","first"), "see" to listOf("you","it","that"), "can" to listOf("you","I","we")
+    )
+
+    private fun textBeforeCursor(): String =
+        currentInputConnection?.getTextBeforeCursor(80, 0)?.toString().orEmpty()
+
+    private fun activeToken(before: String = textBeforeCursor()): String =
+        before.takeLastWhile { it.isLetter() || it == '\\'' || it == '’' }
+
+    private fun suggestionChoices(): List<String> {
+        val before = textBeforeCursor()
+        val token = activeToken(before)
+        if (token.isNotEmpty()) {
+            val fixed = corrections[token.lowercase()]
+            if (fixed != null) return (listOf(fixed[0], fixed[1]) + wordBank.filter { it.startsWith(token, true) && !it.equals(token, true) }).distinct().take(3)
+            val matches = wordBank.filter { it.startsWith(token, true) && !it.equals(token, true) }
+            if (matches.isNotEmpty()) return (listOf(token) + matches).distinct().take(3)
+            return listOf(token, "", "")
+        }
+        val previous = before.trimEnd().split(Regex("\\s+")).lastOrNull().orEmpty()
+        val predictions = nextWords[previous.lowercase()] ?: when {
+            previous.endsWith("?") -> listOf("I","Yes","No")
+            previous.endsWith(".") || previous.endsWith("!") -> listOf("I","The","And")
+            previous.isNotEmpty() -> listOf("the","and","to")
+            else -> listOf("The","I","You")
+        }
+        return predictions.take(3).let { it + List(3 - it.size) { "" } }
+    }
+
+    private fun acceptSuggestion(value: String) {
+        if (value.isBlank()) return
+        val before = textBeforeCursor()
+        val token = activeToken(before)
+        if (token.isNotEmpty()) {
+            currentInputConnection?.deleteSurroundingText(token.length, 0)
+            currentInputConnection?.commitText(value + " ", 1)
+        } else {
+            currentInputConnection?.commitText(value + " ", 1)
+        }
+        word = ""
+        if (shift && !caps) shift = false
+        draw()
+    }
+
     private fun suggestions() {
-        val line=row(root,38)
-        val w=word.lowercase()
-        val opts=when { w.isEmpty()->listOf("","",""); corrections[w]!=null->listOf(w,corrections[w]!![0],corrections[w]!![1]); else->listOf(w,"","") }
-        opts.forEachIndexed { i,s ->
+        val line = row(root, 38)
+        val opts = suggestionChoices()
+        opts.forEachIndexed { i, value ->
             line.addView(TextView(this).apply {
-                text=s; gravity=Gravity.CENTER; textSize=15f; setTextColor(ink)
-                layoutParams=LinearLayout.LayoutParams(0,-1,1f)
-                setOnClickListener { if(s.isNotBlank() && word.isNotBlank()) {
-                    currentInputConnection?.deleteSurroundingText(word.length,0)
-                    currentInputConnection?.commitText(s,1); word=s; draw()
-                } }
+                text = value
+                gravity = Gravity.CENTER
+                textSize = 15f
+                setTextColor(ink)
+                isClickable = value.isNotBlank()
+                background = if (value.isNotBlank()) shape(if (dark) Color.rgb(37,37,40) else Color.rgb(222,224,229), 5) else null
+                layoutParams = LinearLayout.LayoutParams(0, -1, 1f).apply {
+                    setMargins(dp(2), dp(2), dp(2), dp(2))
+                }
+                setOnClickListener { acceptSuggestion(value) }
             })
-            if(i<2) line.addView(View(this).apply { setBackgroundColor(if(dark) Color.DKGRAY else Color.rgb(184,187,193)); layoutParams=LinearLayout.LayoutParams(dp(1),dp(22)) })
+            if (i < 2) line.addView(View(this).apply {
+                setBackgroundColor(if (dark) Color.DKGRAY else Color.rgb(184,187,193))
+                layoutParams = LinearLayout.LayoutParams(dp(1), dp(22))
+            })
         }
     }
 
