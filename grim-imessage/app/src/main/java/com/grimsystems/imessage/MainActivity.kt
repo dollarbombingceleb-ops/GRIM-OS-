@@ -65,6 +65,10 @@ class MainActivity : ComponentActivity() {
 private fun isDefaultSms(context: android.content.Context): Boolean =
     Telephony.Sms.getDefaultSmsPackage(context) == context.packageName
 
+@Suppress("DEPRECATION")
+private fun smsManager(context: android.content.Context): SmsManager =
+    if (Build.VERSION.SDK_INT >= 31) context.getSystemService(SmsManager::class.java) else SmsManager.getDefault()
+
 private fun requestDefaultSms(activity: ComponentActivity) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
         val roleManager = activity.getSystemService(RoleManager::class.java)
@@ -250,7 +254,7 @@ private fun GrimMessagesApp(resumeTick: Int) {
                                     Toast.makeText(context, "Set GRIM as your default SMS app first.", Toast.LENGTH_LONG).show()
                                 } else {
                                     try {
-                                        val manager = if (Build.VERSION.SDK_INT >= 31) context.getSystemService(SmsManager::class.java) else @Suppress("DEPRECATION") SmsManager.getDefault()
+                                        val manager = smsManager(context)
                                         val parts = manager.divideMessage(body)
                                         if (parts.size > 1) manager.sendMultipartTextMessage(recipient, null, parts, null, null)
                                         else manager.sendTextMessage(recipient, null, body, null, null)
