@@ -246,7 +246,7 @@ private fun GrimMessagesApp(resumeTick: Int) {
                         }
                     }
                     Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(value = draft, onValueChange = { draft = it }, placeholder = { Text("Text message") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(23.dp), maxLines = 4)
+                        OutlinedTextField(value = draft, onValueChange = { }, readOnly = true, placeholder = { Text("iMessage") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(23.dp), maxLines = 4)
                         Spacer(Modifier.width(7.dp))
                         FilledIconButton(
                             onClick = {
@@ -282,6 +282,7 @@ private fun GrimMessagesApp(resumeTick: Int) {
                             colors = IconButtonDefaults.filledIconButtonColors(containerColor = Emerald, contentColor = Night)
                         ) { Icon(Icons.Default.Send, "Send SMS") }
                     }
+                    GrimFrostKeyboard(value = draft, onValueChange = { draft = it }, onSend = { draft += "\n" })
                 }
             }
         }
