@@ -109,6 +109,9 @@ private suspend fun loadThreads(context: android.content.Context): List<SmsThrea
 }
 
 private suspend fun loadMessages(context: android.content.Context, address: String): List<SmsMessage> = withContext(Dispatchers.IO) {
+    try {
+        context.contentResolver.update(Telephony.Sms.CONTENT_URI, android.content.ContentValues().apply { put(Telephony.Sms.READ, 1); put(Telephony.Sms.SEEN, 1) }, "${Telephony.Sms.ADDRESS}=? AND ${Telephony.Sms.TYPE}=?", arrayOf(address, Telephony.Sms.MESSAGE_TYPE_INBOX.toString()))
+    } catch (_: Exception) { }
     val result = mutableListOf<SmsMessage>()
     val projection = arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE, Telephony.Sms.TYPE)
     val cursor = context.contentResolver.query(
@@ -258,6 +261,16 @@ private fun GrimMessagesApp(resumeTick: Int) {
                                         val parts = manager.divideMessage(body)
                                         if (parts.size > 1) manager.sendMultipartTextMessage(recipient, null, parts, null, null)
                                         else manager.sendTextMessage(recipient, null, body, null, null)
+                                        try {
+                                            val sentValues = android.content.ContentValues().apply {
+                                                put(Telephony.Sms.ADDRESS, recipient)
+                                                put(Telephony.Sms.BODY, body)
+                                                put(Telephony.Sms.DATE, System.currentTimeMillis())
+                                                put(Telephony.Sms.READ, 1)
+                                                put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_SENT)
+                                            }
+                                            context.contentResolver.insert(Telephony.Sms.Sent.CONTENT_URI, sentValues)
+                                        } catch (_: Exception) { }
                                         draft = ""
                                         refresh++
                                     } catch (e: Exception) {
